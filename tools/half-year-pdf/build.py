@@ -89,18 +89,30 @@ def grid_svg(cols, rows, cw=CELL, ch=CELL, color="#b9c1d3"):
             f'viewBox="0 0 {W+1} {H+1}" stroke="{color}" stroke-width=".7">{lines}</svg>')
 
 
-def angle_rays(vertex, rays):
-    """Rays from one vertex, each end labelled. rays: [(degrees, letter)]."""
-    W, H, ox, oy, r = 176, 92, 88, 78, 62
-    s = []
-    for deg, name in rays:
-        c, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-        s.append(f'<line x1="{ox}" y1="{oy}" x2="{ox+r*c:.1f}" y2="{oy-r*sn:.1f}" '
-                 'stroke="#111111" stroke-width="1.5"/>')
-        s.append(f'<text x="{ox+(r+10)*c:.1f}" y="{oy-(r+10)*sn+3.5:.1f}" text-anchor="middle">{name}</text>')
-    s.append(f'<circle cx="{ox}" cy="{oy}" r="2.2" fill="#111111"/>')
-    s.append(f'<text x="{ox}" y="{oy+12}" text-anchor="middle">{vertex}</text>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}pt" height="{H+2}pt" viewBox="0 0 {W} {H+2}" '
+def quad_svg(points, marked):
+    """Quadrilateral with lettered vertices (in order) and an arc at one angle."""
+    W, H = 160, 106
+    xy = {n: (x, y) for n, x, y in points}
+    names = [n for n, _, _ in points]
+    cx, cy = sum(p[0] for p in xy.values()) / 4, sum(p[1] for p in xy.values()) / 4
+    pts = " ".join(f"{x},{y}" for x, y in xy.values())
+    s = [f'<polygon points="{pts}" fill="none" stroke="#111111" stroke-width="1.5"/>']
+    i = names.index(marked)
+    ox, oy = xy[marked]
+    ends = []
+    for other in (names[i - 1], names[(i + 1) % 4]):
+        dx, dy = xy[other][0] - ox, xy[other][1] - oy
+        d = math.hypot(dx, dy)
+        ends.append((ox + 13 * dx / d, oy + 13 * dy / d))
+    (ax, ay), (bx, by) = ends
+    sweep = 1 if (ax - ox) * (by - oy) - (ay - oy) * (bx - ox) > 0 else 0
+    s.append(f'<path d="M{ax:.1f},{ay:.1f} A13,13 0 0 {sweep} {bx:.1f},{by:.1f}" fill="none" '
+             'stroke="#111111" stroke-width="1.1"/>')
+    for n, (x, y) in xy.items():
+        d = math.hypot(x - cx, y - cy)
+        s.append(f'<text x="{x + 10 * (x - cx) / d:.1f}" y="{y + 10 * (y - cy) / d + 3.8:.1f}" '
+                 f'text-anchor="middle">{n}</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}pt" height="{H}pt" viewBox="0 0 {W} {H}" '
             f'font-family="AssistantL" font-weight="600" font-size="11">{"".join(s)}</svg>')
 
 
@@ -134,13 +146,13 @@ def svg_img(svg):
 
 def figure(spec):
     if isinstance(spec, tuple):
-        return svg_img(angle_rays(spec[1], spec[2]))
+        return svg_img(quad_svg(spec[1], spec[2]))
     return svg_img((HERE / "figures" / f"{spec}.svg").read_text(encoding="utf-8"))
 
 
 def fig_width(spec):
     if isinstance(spec, tuple):
-        return 176
+        return 160
     head = (HERE / "figures" / f"{spec}.svg").read_text(encoding="utf-8")[:200]
     return float(re.search(r'width="([\d.]+)pt"', head)[1])
 
@@ -179,6 +191,11 @@ def answer_html(it, inline=False):
         return "".join(f'<div class="ans"><b>{i}.</b> {blank(150)}</div>' for i in (1, 2))
     if kind == "pair":
         return f'<div class="ans">{lab}זווית {blank(60)} וזווית {blank(60)}</div>'
+    if kind == "adjopp":
+        return f'<div class="ans">סמוכות: {blank(32)} ו־{blank(32)} נגדית: {blank(32)}</div>'
+    if kind == "place2":
+        return (f'<div class="ans"><b>א.</b> ערך ה־7 השמאלית: {blank(62)} <b>ב.</b> ערך ה־7 השנייה: {blank(62)}</div>'
+                f'<div class="ans"><b>ג.</b> פי כמה גדול הערך בסעיף א׳ מהערך בסעיף ב׳? {blank(50)}</div>')
     if kind == "explain":
         return (f'<div class="ans"><span class="lab">הסבר:</span> {blank(230)}</div>'
                 f'<div class="ans">{blank(290)}</div>')
